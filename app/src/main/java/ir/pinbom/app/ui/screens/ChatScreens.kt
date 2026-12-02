@@ -425,7 +425,6 @@ private fun ConversationRow(conversation: ChatConversation, baseUrl: String, onC
     val defaultName = stringResource(R.string.chat_default_name)
     val preview = conversation.last_message.ifBlank { stringResource(R.string.chat_start_conversation) }
     val unread = conversation.unread_count > 0
-    val persian = Localizer.isPersian
 
     Row(
         Modifier
@@ -939,35 +938,49 @@ fun ChatConversationScreen(
                 )
             }
 
-            AnimatedVisibility(
-                visible = !atBottom && visibleMessages.isNotEmpty() && searchQuery.isBlank(),
-                enter = if (reduce) EnterTransition.None else fadeIn(tween(120)) + scaleIn(initialScale = 0.8f),
-                exit = if (reduce) ExitTransition.None else fadeOut(tween(90)) + scaleOut(targetScale = 0.8f),
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = Dimens.md, bottom = Dimens.md),
+            /* Jump-to-bottom FAB.
+             *
+             * NOTE: wrapped in a Column so that `AnimatedVisibility` resolves to the
+             * ColumnScope overload with an *immediate* receiver. Calling it directly
+             * inside the outer Box (where the root Column's ColumnScope is shadowed
+             * by BoxScope) makes K2 fail with:
+             *   "ColumnScope.AnimatedVisibility ... cannot be called in this context
+             *    with an implicit receiver". The `BoxScope.align` modifier lives on
+             * the wrapper Column instead of on AnimatedVisibility. */
+            Column(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = Dimens.md, bottom = Dimens.md),
             ) {
-                Box(contentAlignment = Alignment.TopEnd) {
-                    Box(
-                        Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .background(colors.surface)
-                            .border(1.dp, colors.divider, CircleShape)
-                            .pinbomClick(pressedScale = 0.9f, role = Role.Button, onClick = {
-                                scope.launch { if (reduce) listState.scrollToItem(0) else listState.animateScrollToItem(0) }
-                            }),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(PinBomIcons.ArrowDown, contentDescription = stringResource(R.string.chat_new_messages), tint = colors.textPrimary, modifier = Modifier.size(20.dp))
-                    }
-                    if (unseen > 0) {
+                AnimatedVisibility(
+                    visible = !atBottom && visibleMessages.isNotEmpty() && searchQuery.isBlank(),
+                    enter = if (reduce) EnterTransition.None else fadeIn(tween(120)) + scaleIn(initialScale = 0.8f),
+                    exit = if (reduce) ExitTransition.None else fadeOut(tween(90)) + scaleOut(targetScale = 0.8f),
+                ) {
+                    Box(contentAlignment = Alignment.TopEnd) {
                         Box(
                             Modifier
-                                .offset(x = 4.dp, y = (-4).dp)
+                                .size(42.dp)
                                 .clip(CircleShape)
-                                .background(colors.primary)
-                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                                .background(colors.surface)
+                                .border(1.dp, colors.divider, CircleShape)
+                                .pinbomClick(pressedScale = 0.9f, role = Role.Button, onClick = {
+                                    scope.launch { if (reduce) listState.scrollToItem(0) else listState.animateScrollToItem(0) }
+                                }),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Text(Localizer.number(unseen.coerceAtMost(99)), style = PinBomText.micro, color = MaterialTheme.colorScheme.onPrimary)
+                            Icon(PinBomIcons.ArrowDown, contentDescription = stringResource(R.string.chat_new_messages), tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                        }
+                        if (unseen > 0) {
+                            Box(
+                                Modifier
+                                    .offset(x = 4.dp, y = (-4).dp)
+                                    .clip(CircleShape)
+                                    .background(colors.primary)
+                                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                            ) {
+                                Text(Localizer.number(unseen.coerceAtMost(99)), style = PinBomText.micro, color = MaterialTheme.colorScheme.onPrimary)
+                            }
                         }
                     }
                 }
